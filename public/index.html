@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Backlink Checker</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; }
+    .container { max-width: 1060px; margin: 0 auto; padding: 28px 20px; }
+    h1 { font-size: 1.7rem; font-weight: 700; text-align: center; color: #f8fafc; margin-bottom: 4px; }
+    .subtitle { text-align: center; color: #94a3b8; margin-bottom: 20px; font-size: 0.88rem; }
+
+    .config { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 14px 16px; margin-bottom: 18px; display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
+    .config-field { flex: 1; min-width: 200px; }
+    .config label { font-size: 0.75rem; color: #94a3b8; display: block; margin-bottom: 3px; }
+    .config input { width: 100%; padding: 9px 11px; font-size: 0.88rem; border: 1px solid #334155; border-radius: 7px; background: #0f172a; color: #f1f5f9; outline: none; }
+    .config input:focus { border-color: #6366f1; }
+    .hint { font-size: 0.7rem; color: #64748b; margin-top: 2px; }
+    .hint a { color: #818cf8; }
+
+    .tabs { display: flex; gap: 4px; margin-bottom: 18px; }
+    .tab { flex: 1; padding: 11px; text-align: center; font-weight: 600; font-size: 0.88rem; border-radius: 8px; cursor: pointer; background: #1e293b; border: 1px solid #334155; color: #94a3b8; transition: all 0.2s; }
+    .tab:hover { border-color: #475569; color: #cbd5e1; }
+    .tab.active { background: #6366f1; border-color: #6366f1; color: white; }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .row { display: flex; gap: 10px; margin-bottom: 14px; align-items: end; flex-wrap: wrap; }
+    .row .field { flex: 1; min-width: 180px; }
+    .row label { font-size: 0.75rem; color: #94a3b8; display: block; margin-bottom: 3px; }
+    .row input, .row select { width: 100%; padding: 10px 12px; font-size: 0.88rem; border: 2px solid #334155; border-radius: 8px; background: #1e293b; color: #f1f5f9; outline: none; }
+    .row input:focus { border-color: #6366f1; }
+
+    .btn { padding: 10px 22px; font-size: 0.88rem; font-weight: 600; border: none; border-radius: 8px; background: #6366f1; color: white; cursor: pointer; white-space: nowrap; transition: background 0.2s; }
+    .btn:hover { background: #4f46e5; }
+    .btn:disabled { background: #475569; cursor: not-allowed; }
+
+    .status { padding: 8px; color: #a5b4fc; font-size: 0.83rem; text-align: center; min-height: 32px; }
+    .spinner { display: inline-block; width: 13px; height: 13px; border: 2px solid #6366f1; border-top-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; vertical-align: middle; margin-right: 5px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .stats { display: flex; gap: 10px; margin-bottom: 14px; justify-content: center; flex-wrap: wrap; }
+    .stat { background: #1e293b; border: 1px solid #334155; border-radius: 9px; padding: 12px 18px; text-align: center; }
+    .stat-num { font-size: 1.4rem; font-weight: 700; color: #818cf8; }
+    .stat-label { font-size: 0.72rem; color: #94a3b8; margin-top: 2px; }
+
+    table { width: 100%; border-collapse: collapse; background: #1e293b; border-radius: 10px; overflow: hidden; border: 1px solid #334155; }
+    th { background: #334155; padding: 9px 12px; text-align: left; font-weight: 600; font-size: 0.73rem; color: #cbd5e1; text-transform: uppercase; letter-spacing: 0.4px; }
+    td { padding: 8px 12px; border-top: 1px solid #273449; font-size: 0.8rem; }
+    tr:hover td { background: #253349; }
+    a { color: #818cf8; text-decoration: none; }
+    a:hover { text-decoration: underline; color: #a5b4fc; }
+    .domain-badge { display: inline-block; background: #312e81; color: #c7d2fe; padding: 2px 7px; border-radius: 4px; font-size: 0.73rem; }
+    .tag { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 0.68rem; font-weight: 600; margin-right: 3px; }
+    .tag-dofollow { background: #064e3b; color: #6ee7b7; }
+    .tag-nofollow { background: #7f1d1d; color: #fca5a5; }
+    .tag-sponsored { background: #78350f; color: #fde68a; }
+    .tag-ugc { background: #4c1d95; color: #c4b5fd; }
+    .date-cell { white-space: nowrap; color: #94a3b8; font-size: 0.77rem; }
+    .anchor-text { color: #fbbf24; font-size: 0.78rem; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; }
+    .empty-msg { text-align: center; padding: 36px; color: #64748b; background: #1e293b; border-radius: 10px; border: 1px solid #334155; }
+
+    /* Found page cards in verify */
+    .found-page { background: #1e293b; border: 1px solid #334155; border-radius: 9px; padding: 14px; margin-bottom: 10px; }
+    .found-page-url { font-size: 0.82rem; color: #818cf8; word-break: break-all; margin-bottom: 6px; }
+    .found-page-title { font-size: 0.78rem; color: #64748b; margin-bottom: 8px; }
+    .found-link { background: #0f172a; border-radius: 6px; padding: 8px 10px; margin-bottom: 5px; font-size: 0.8rem; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .found-link .lbl { color: #64748b; font-size: 0.72rem; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>Backlink Checker</h1>
+  <p class="subtitle">Check if sites link to you &amp; find your most recent backlinks</p>
+
+  <div class="config">
+    <div class="config-field">
+      <label>Your Domain</label>
+      <input type="text" id="my-domain" placeholder="yourdomain.com" />
+    </div>
+    <div class="config-field">
+      <label>Brave Search API Key <span class="hint">(for backlink search)</span></label>
+      <input type="password" id="brave-key" placeholder="BSA..." />
+      <div class="hint">Free at <a href="https://brave.com/search/api/" target="_blank">brave.com/search/api</a></div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('verify')">Verify Domain</div>
+    <div class="tab" onclick="switchTab('backlinks')">Recent Backlinks</div>
+  </div>
+
+  <!-- ═══ VERIFY PANEL ═══ -->
+  <div class="panel active" id="panel-verify">
+    <div class="row">
+      <div class="field">
+        <label>Domain to check (crawls the whole site)</label>
+        <input type="text" id="check-domain" placeholder="example.com" />
+      </div>
+      <div style="flex:0">
+        <label>Max pages</label>
+        <input type="number" id="max-pages" value="50" min="1" max="200" style="width:80px" />
+      </div>
+      <button class="btn" id="verify-btn" onclick="verifySite()">Crawl &amp; Check</button>
+    </div>
+    <div class="status" id="verify-status"></div>
+    <div id="verify-stats" style="display:none">
+      <div class="stats">
+        <div class="stat"><div class="stat-num" id="vs-scanned">0</div><div class="stat-label">Pages Scanned</div></div>
+        <div class="stat"><div class="stat-num" id="vs-found">0</div><div class="stat-label">Pages With Links</div></div>
+        <div class="stat"><div class="stat-num" id="vs-total">0</div><div class="stat-label">Total Links</div></div>
+        <div class="stat"><div class="stat-num" id="vs-dofollow">0</div><div class="stat-label">Dofollow</div></div>
+        <div class="stat"><div class="stat-num" id="vs-nofollow">0</div><div class="stat-label">Nofollow</div></div>
+      </div>
+    </div>
+    <div id="verify-results"></div>
+  </div>
+
+  <!-- ═══ BACKLINKS PANEL ═══ -->
+  <div class="panel" id="panel-backlinks">
+    <div class="row">
+      <button class="btn" id="scan-btn" onclick="scanBacklinks()">Find Recent Backlinks</button>
+    </div>
+    <div class="status" id="bl-status"></div>
+    <div id="bl-stats" style="display:none">
+      <div class="stats">
+        <div class="stat"><div class="stat-num" id="s-total">0</div><div class="stat-label">Total Found</div></div>
+        <div class="stat"><div class="stat-num" id="s-domains">0</div><div class="stat-label">Unique Domains</div></div>
+        <div class="stat"><div class="stat-num" id="s-dated">0</div><div class="stat-label">With Dates</div></div>
+      </div>
+    </div>
+    <div id="bl-table-wrap"></div>
+  </div>
+</div>
+
+<script>
+  // Persist settings
+  const domainInput = document.getElementById("my-domain");
+  const braveInput = document.getElementById("brave-key");
+  domainInput.value = localStorage.getItem("bl_domain") || "";
+  braveInput.value = localStorage.getItem("bl_brave_key") || "";
+  domainInput.addEventListener("input", () => localStorage.setItem("bl_domain", domainInput.value.trim()));
+  braveInput.addEventListener("input", () => localStorage.setItem("bl_brave_key", braveInput.value.trim()));
+
+  function switchTab(name) {
+    document.querySelectorAll(".tab").forEach((t, i) =>
+      t.classList.toggle("active", (i === 0 && name === "verify") || (i === 1 && name === "backlinks")));
+    document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+    document.getElementById("panel-" + name).classList.add("active");
+  }
+
+  // ═══ VERIFY DOMAIN ═══
+  async function verifySite() {
+    const targetDomain = domainInput.value.trim();
+    const domainToCheck = document.getElementById("check-domain").value.trim();
+    const maxPages = parseInt(document.getElementById("max-pages").value) || 50;
+    if (!targetDomain) return alert("Enter your domain at the top");
+    if (!domainToCheck) return alert("Enter a domain to check");
+
+    const btn = document.getElementById("verify-btn");
+    const status = document.getElementById("verify-status");
+    const statsEl = document.getElementById("verify-stats");
+    const resultsEl = document.getElementById("verify-results");
+
+    btn.disabled = true;
+    statsEl.style.display = "none";
+    resultsEl.innerHTML = "";
+    status.innerHTML = '<span class="spinner"></span> Starting crawl...';
+
+    try {
+      const resp = await fetch("/api/verify-domain", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targetDomain, domainToCheck, maxPages }),
+      });
+
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop();
+
+        let eventType = "";
+        for (const line of lines) {
+          if (line.startsWith("event: ")) eventType = line.slice(7);
+          else if (line.startsWith("data: ")) {
+            const d = JSON.parse(line.slice(6));
+            if (eventType === "status") {
+              status.innerHTML = '<span class="spinner"></span> ' + esc(d.message);
+            } else if (eventType === "found") {
+              // Append found page in real-time
+              resultsEl.insertAdjacentHTML("beforeend", renderFoundPage(d));
+            } else if (eventType === "done") {
+              finishVerify(d);
+            }
+          }
+        }
+      }
+    } catch (e) {
+      status.textContent = "Error: " + e.message;
+    }
+    btn.disabled = false;
+  }
+
+  function renderFoundPage(d) {
+    return `<div class="found-page">
+      <div class="found-page-url"><a href="${esc(d.pageUrl)}" target="_blank">${esc(d.pageUrl)}</a></div>
+      ${d.pageTitle ? `<div class="found-page-title">${esc(d.pageTitle)}</div>` : ''}
+      ${d.backlinks.map(bl => `
+        <div class="found-link">
+          <div><span class="lbl">Link:</span> <a href="${esc(bl.href)}" target="_blank">${esc(trunc(bl.href, 60))}</a></div>
+          <div><span class="lbl">Anchor:</span> <span class="anchor-text">${esc(bl.anchor)}</span></div>
+          <div>
+            ${bl.nofollow ? '<span class="tag tag-nofollow">nofollow</span>' : '<span class="tag tag-dofollow">dofollow</span>'}
+            ${bl.sponsored ? '<span class="tag tag-sponsored">sponsored</span>' : ''}
+            ${bl.ugc ? '<span class="tag tag-ugc">ugc</span>' : ''}
+          </div>
+        </div>`).join('')}
+    </div>`;
+  }
+
+  function finishVerify(d) {
+    const status = document.getElementById("verify-status");
+    const statsEl = document.getElementById("verify-stats");
+    status.textContent = `Crawl complete. ${d.pagesScanned} pages scanned.`;
+    statsEl.style.display = "block";
+    document.getElementById("vs-scanned").textContent = d.pagesScanned;
+    document.getElementById("vs-found").textContent = d.pagesWithLinks;
+    document.getElementById("vs-total").textContent = d.totalLinks;
+    document.getElementById("vs-dofollow").textContent = d.dofollowCount;
+    document.getElementById("vs-nofollow").textContent = d.nofollowCount;
+
+    if (d.totalLinks === 0) {
+      document.getElementById("verify-results").innerHTML =
+        '<div class="empty-msg">No links to your domain found on this site.</div>';
+    }
+  }
+
+  // ═══ BACKLINKS ═══
+  async function scanBacklinks() {
+    const domain = domainInput.value.trim();
+    const braveApiKey = braveInput.value.trim();
+    if (!domain) return alert("Enter your domain");
+    if (!braveApiKey) return alert("Enter your Brave Search API key");
+
+    const btn = document.getElementById("scan-btn");
+    const status = document.getElementById("bl-status");
+    const statsEl = document.getElementById("bl-stats");
+    const tableWrap = document.getElementById("bl-table-wrap");
+
+    btn.disabled = true;
+    statsEl.style.display = "none";
+    tableWrap.innerHTML = "";
+    status.innerHTML = '<span class="spinner"></span> Starting deep scan...';
+
+    try {
+      const resp = await fetch("/api/backlinks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ domain, braveApiKey }),
+      });
+
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop();
+
+        let eventType = "";
+        for (const line of lines) {
+          if (line.startsWith("event: ")) eventType = line.slice(7);
+          else if (line.startsWith("data: ")) {
+            const d = JSON.parse(line.slice(6));
+            if (eventType === "status") {
+              status.innerHTML = '<span class="spinner"></span> ' + esc(d.message);
+            } else if (eventType === "done") {
+              renderBacklinks(d);
+            }
+          }
+        }
+      }
+    } catch (e) {
+      status.textContent = "Error: " + e.message;
+    }
+    btn.disabled = false;
+  }
+
+  function renderBacklinks(data) {
+    const status = document.getElementById("bl-status");
+    const statsEl = document.getElementById("bl-stats");
+    const tableWrap = document.getElementById("bl-table-wrap");
+
+    if (data.error) { status.textContent = "Error: " + data.error; return; }
+
+    status.textContent = `Found ${data.total} backlinks (showing ${data.showing} most recent). ${data.api_calls} API calls used.`;
+    statsEl.style.display = "block";
+    document.getElementById("s-total").textContent = data.total;
+    document.getElementById("s-domains").textContent = data.unique_domains;
+    document.getElementById("s-dated").textContent = data.with_dates;
+
+    if (!data.results.length) {
+      tableWrap.innerHTML = '<div class="empty-msg">No backlinks found.</div>';
+      return;
+    }
+
+    tableWrap.innerHTML = `<table>
+      <thead><tr>
+        <th>#</th><th>Date</th><th>Domain</th><th>Page URL</th><th>Title</th>
+      </tr></thead>
+      <tbody>${data.results.map((r, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td class="date-cell">${r.date ? fmtDate(r.date) : '-'}</td>
+          <td><span class="domain-badge">${esc(r.source_domain)}</span></td>
+          <td><a href="${esc(r.url)}" target="_blank">${esc(trunc(r.url, 55))}</a></td>
+          <td>${esc(trunc(r.title, 40))}</td>
+        </tr>`).join('')}</tbody>
+    </table>`;
+  }
+
+  // Helpers
+  function fmtDate(iso) {
+    try { return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }); }
+    catch { return iso; }
+  }
+  function trunc(s, n) { return s.length > n ? s.slice(0, n) + "..." : s; }
+  function esc(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+</script>
+</body>
+</html>

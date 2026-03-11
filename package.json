@@ -1,0 +1,15 @@
+{
+  "name": "backlink-checker",
+  "version": "1.0.0",
+  "description": "Simple backlink checker tool",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "axios": "^1.6.0",
+    "cheerio": "^1.0.0-rc.12",
+    "puppeteer-core": "^24.0.0"
+  }
+}
